@@ -1,0 +1,2266 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<title>GeoChat Pulse</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FF8C42">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GeoChat">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<style>
+:root{
+--blue:#4E598C;--orange:#FCAF58;--deep-orange:#FF8C42;
+--bg:#070914;--card:rgba(14,18,38,.9);--text:#fff;--muted:#aab2d5;
+--line:rgba(255,255,255,.12);--glow:rgba(255,140,66,.45);--bubble:rgba(255,255,255,.08);
+}
+body.light{
+--bg:#f7f8ff;--card:rgba(255,255,255,.94);--text:#111827;--muted:#596174;
+--line:rgba(78,89,140,.18);--glow:rgba(255,140,66,.28);--bubble:rgba(78,89,140,.08);
+}
+*{box-sizing:border-box}
+body{
+margin:0;min-height:100vh;font-family:Inter,Arial,sans-serif;color:var(--text);
+background:radial-gradient(circle at 20% 5%,rgba(255,140,66,.25),transparent 30%),
+radial-gradient(circle at 90% 20%,rgba(78,89,140,.45),transparent 35%),var(--bg);
+overflow-x:hidden;
+}
+.grid-bg{position:fixed;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:42px 42px;pointer-events:none}
+.app{max-width:500px;min-height:100vh;margin:0 auto;padding:22px 22px 92px;position:relative;z-index:1}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.brand{font-family:Orbitron;font-size:24px;font-weight:800;display:flex;gap:10px;align-items:center}
+.brand-icon{width:38px;height:38px;border-radius:14px;background:linear-gradient(135deg,var(--deep-orange),var(--orange));display:grid;place-items:center;box-shadow:0 0 28px var(--glow)}
+.top-actions{display:flex;gap:10px;align-items:center}
+.theme-btn,.profile-btn{border:1px solid var(--line);background:var(--card);color:var(--text);width:44px;height:44px;border-radius:50%;font-size:18px;cursor:pointer;overflow:hidden}
+.profile-btn img{width:100%;height:100%;object-fit:cover}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:30px;padding:22px;margin-bottom:18px;box-shadow:0 24px 70px rgba(0,0,0,.35);backdrop-filter:blur(18px)}
+.hero{text-align:center}
+.radar-wrap{width:180px;height:180px;margin:4px auto 14px;display:grid;place-items:center}
+.radar{width:170px;height:170px;border-radius:50%;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.18);background:radial-gradient(circle,rgba(255,140,66,.9) 0 5px,transparent 6px),repeating-radial-gradient(circle,transparent 0 26px,rgba(255,255,255,.14) 27px 28px),conic-gradient(from 0deg,rgba(255,140,66,.35),transparent 35%,transparent);box-shadow:0 0 35px var(--glow),inset 0 0 40px rgba(255,140,66,.12)}
+.radar:before{content:"";position:absolute;inset:50% 0 0 50%;background:linear-gradient(45deg,rgba(255,140,66,.8),transparent 65%);transform-origin:left top;animation:scan 2.6s linear infinite}
+.radar:after{content:"";position:absolute;inset:18px;border-radius:50%;border:1px dashed rgba(255,255,255,.24);animation:pulse 2s ease-in-out infinite}
+.status-pill{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);padding:10px 14px;border-radius:999px;font-family:Orbitron;font-size:12px;font-weight:800}
+.dot{width:10px;height:10px;background:#ef4444;border-radius:50%;box-shadow:0 0 14px #ef4444}
+.dot.ok{background:#22c55e;box-shadow:0 0 14px #22c55e}
+.distance{font-family:Orbitron;font-size:30px;font-weight:800;margin-top:12px;color:var(--deep-orange);text-shadow:0 0 22px var(--glow)}
+.sub{color:var(--muted);margin-top:6px;font-size:13px}
+.chat-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px}
+.chat-title{font-family:Orbitron;font-size:19px;font-weight:800}
+.badges{display:flex;gap:8px;align-items:center}
+.badge{padding:8px 11px;border-radius:999px;background:rgba(255,140,66,.16);color:var(--deep-orange);font-size:12px;font-weight:800;white-space:nowrap}
+.online-badge{background:rgba(34,197,94,.14);color:#22c55e}
+.settings-row{display:flex;gap:8px;margin-bottom:14px}
+.toggle-btn{flex:1;border:1px solid var(--line);background:var(--bubble);color:var(--text);border-radius:16px;padding:10px;font-weight:800;cursor:pointer}
+.toggle-btn.active{background:rgba(255,140,66,.18);color:var(--deep-orange)}
+#locked{text-align:center;color:var(--muted);padding:28px 8px;font-weight:600}
+#chat{display:none}
+#messages{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto;padding-right:4px;margin-bottom:15px}
+.message-row{display:flex;gap:8px;align-items:flex-end;max-width:88%;animation:pop .25s ease}
+.message-row.other{align-self:flex-start}
+.message-row.me{align-self:flex-end;flex-direction:row-reverse}
+.msg-avatar{width:34px;height:34px;border-radius:50%;flex:none;background:linear-gradient(135deg,var(--deep-orange),var(--blue));display:grid;place-items:center;font-size:13px;font-weight:800;overflow:hidden}
+.msg-avatar img{width:100%;height:100%;object-fit:cover}
+.message-bubble{padding:11px 13px;border-radius:18px;word-break:break-word;border:1px solid var(--line)}
+.message-row.other .message-bubble{background:var(--bubble);border-bottom-left-radius:6px}
+.message-row.me .message-bubble{background:linear-gradient(135deg,var(--deep-orange),var(--orange));color:white;border-bottom-right-radius:6px;border:none}
+.name{color:var(--orange);font-weight:800;font-size:11px;margin-bottom:4px;font-family:Orbitron}
+.message-row.me .name{color:white;opacity:.9}
+.text{line-height:1.45;font-size:15px}
+.input-row{display:flex;gap:10px}
+input{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);padding:15px 16px;border-radius:18px;outline:none;font-size:16px;min-width:0}
+body.light input{background:rgba(255,255,255,.8)}
+.send-btn,.save-btn,.auth-btn{border:none;border-radius:18px;background:linear-gradient(135deg,var(--deep-orange),var(--orange));color:white;cursor:pointer;font-weight:800}
+.send-btn{width:54px;font-size:22px;box-shadow:0 0 26px var(--glow)}
+.save-btn,.auth-btn{padding:14px;width:100%;margin-top:12px}
+.ghost-btn{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:18px;padding:12px 14px;font-weight:800;width:100%;margin-top:10px}
+.footer{text-align:center;font-size:12px;color:var(--muted);margin-top:20px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:99;padding:20px}
+.modal-card{width:100%;max-width:430px;background:var(--card);border:1px solid var(--line);border-radius:30px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.55);text-align:center}
+.modal-title{font-family:Orbitron;font-size:22px;font-weight:800;margin-bottom:8px}
+.modal-sub{color:var(--muted);font-size:14px;margin-bottom:18px}
+.big-avatar{width:100px;height:100px;border-radius:50%;margin:0 auto 15px;background:linear-gradient(135deg,var(--deep-orange),var(--blue));display:grid;place-items:center;font-size:34px;font-weight:800;overflow:hidden;border:2px solid var(--line)}
+.big-avatar img{width:100%;height:100%;object-fit:cover}
+.photo-btn{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:18px;padding:12px 14px;font-weight:800;margin-bottom:12px}
+.close-btn{margin-top:10px;background:transparent;color:var(--muted);border:none;font-weight:700}
+#authScreen{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:22px}
+.auth-card{width:100%;max-width:430px;background:var(--card);border:1px solid var(--line);border-radius:30px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.55);text-align:center}
+.auth-title{font-family:Orbitron;font-size:26px;font-weight:800;margin-bottom:8px}
+.auth-sub{color:var(--muted);font-size:14px;margin-bottom:18px}
+.auth-row{display:flex;gap:10px}
+.auth-row button{flex:1}
+
+.auth-password-wrap{position:relative;margin-top:14px}
+.auth-password-wrap input{width:100%;padding-right:52px}
+.auth-eye-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:none;border-radius:14px;background:rgba(255,255,255,.08);color:var(--text);font-size:17px;cursor:pointer}
+.auth-link-btn{border:none;background:transparent;color:var(--orange);font-weight:800;margin-top:12px;cursor:pointer}
+.logout-btn{font-size:11px;padding:7px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted)}
+.admin-panel{display:none;border:1px solid rgba(255,140,66,.35);background:linear-gradient(135deg,rgba(255,140,66,.14),rgba(78,89,140,.12));}
+.admin-title{font-family:Orbitron;font-size:18px;font-weight:800;margin-bottom:8px;color:var(--deep-orange)}
+.admin-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.admin-btn{border:none;border-radius:16px;padding:12px;color:white;font-weight:800;background:linear-gradient(135deg,#ff4d4d,var(--deep-orange));cursor:pointer;box-shadow:0 0 22px rgba(255,77,77,.22)}
+.admin-btn.secondary{background:linear-gradient(135deg,var(--blue),var(--deep-orange))}
+.admin-section{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.admin-label{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.7px}
+.admin-input{width:100%;min-height:72px;resize:vertical;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);padding:12px;border-radius:16px;outline:none;font-size:14px;font-family:Inter,Arial,sans-serif}
+.admin-number{width:100%;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);padding:12px;border-radius:16px;outline:none;font-size:14px;font-family:Inter,Arial,sans-serif}
+.admin-select{width:100%;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);padding:12px;border-radius:16px;outline:none;font-size:14px;font-family:Inter,Arial,sans-serif}
+body.light .admin-select{background:rgba(255,255,255,.8)}
+
+.admin-status{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4}
+.admin-user-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:220px;overflow:auto}
+.admin-user{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bubble);border:1px solid var(--line);border-radius:16px;padding:10px}
+.admin-user-main{min-width:0;text-align:left}
+.admin-user-name{font-weight:800;font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-user-id{font-size:10px;color:var(--muted);word-break:break-all;margin-top:3px}
+.admin-mini-btn{border:none;border-radius:999px;padding:8px 10px;font-size:11px;font-weight:800;color:white;background:linear-gradient(135deg,#ff4d4d,var(--deep-orange));cursor:pointer;white-space:nowrap}
+.admin-mini-btn.unban{background:linear-gradient(135deg,#22c55e,var(--blue))}
+.pinned-banner{display:none;margin-bottom:14px;border:1px solid rgba(255,140,66,.35);background:rgba(255,140,66,.12);color:var(--text);padding:12px 14px;border-radius:18px;font-size:14px;line-height:1.4}
+.pinned-banner b{color:var(--deep-orange);font-family:Orbitron;font-size:12px;margin-right:6px}
+.delete-msg-btn{margin-top:6px;border:none;border-radius:999px;background:rgba(255,77,77,.92);color:white;font-size:10px;font-weight:800;padding:5px 8px;cursor:pointer}
+.message-row.me .delete-msg-btn{background:rgba(255,255,255,.24)}
+
+.page{display:none}
+.page.active{display:block}
+.bottom-nav{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(460px,calc(100% - 28px));z-index:80;display:flex;gap:8px;padding:10px;border:1px solid var(--line);border-radius:24px;background:rgba(14,18,38,.86);backdrop-filter:blur(18px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+body.light .bottom-nav{background:rgba(255,255,255,.88)}
+.nav-btn{flex:1;border:none;background:transparent;color:var(--muted);font-weight:800;border-radius:18px;padding:10px 6px;cursor:pointer;font-size:12px}
+.nav-btn.active{background:rgba(255,140,66,.18);color:var(--deep-orange)}
+.admin-only{display:none}
+.page-title{font-family:Orbitron;font-size:19px;font-weight:800}
+#map{height:420px;border-radius:24px;overflow:hidden;border:1px solid var(--line);margin-top:14px;background:#111}
+.map-info{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.info-box{background:var(--bubble);border:1px solid var(--line);border-radius:18px;padding:12px}
+.info-label{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase}
+.info-value{font-weight:800;margin-top:4px;word-break:break-word}
+.profile-card{text-align:center}
+.profile-email{color:var(--muted);font-size:13px;margin-top:8px;word-break:break-all}
+.leaflet-container{font-family:Inter,Arial,sans-serif}
+.map-action-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.map-action-btn{border:1px solid var(--line);background:var(--bubble);color:var(--text);border-radius:16px;padding:12px;font-weight:800;cursor:pointer}
+.color-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);border-radius:16px;padding:12px 14px;margin-top:10px}
+.color-row label{font-size:13px;font-weight:800;color:var(--muted)}
+.color-picker{width:54px;height:42px;border:none;background:transparent;padding:0;cursor:pointer}
+
+.draw-mode-box{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:18px;padding:12px;margin-top:10px}
+.draw-mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.draw-tab{border:1px solid var(--line);background:var(--bubble);color:var(--text);border-radius:14px;padding:10px;font-weight:800;cursor:pointer}
+.draw-tab.active{background:rgba(255,140,66,.18);color:var(--deep-orange)}
+.draw-help{font-size:12px;color:var(--muted);line-height:1.45;margin:8px 0}
+.point-list{font-size:12px;color:var(--muted);margin-top:8px;max-height:90px;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:8px;background:rgba(0,0,0,.12)}
+.point-list div{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.point-list div:last-child{border-bottom:none}
+.point-list div.selected{color:var(--deep-orange);font-weight:800}
+.draft-point-marker{width:26px;height:26px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 14px rgba(0,0,0,.55);transform:translate(-13px,-13px);touch-action:none}
+.draft-point-marker.selected{width:34px;height:34px;border:4px solid var(--deep-orange);box-shadow:0 0 22px var(--glow);transform:translate(-17px,-17px);touch-action:none}
+@keyframes scan{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{transform:scale(.96);opacity:.5}50%{transform:scale(1.05);opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+</style>
+</head>
+
+<body>
+<div class="grid-bg"></div>
+
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-title">GeoChat</div>
+    <div class="auth-sub">Accedi o crea un account per entrare nella zona.</div>
+
+    <input id="authEmail" type="text" placeholder="Email o nickname" autocomplete="username" />
+
+    <div class="auth-password-wrap">
+      <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" />
+      <button class="auth-eye-btn" type="button" onclick="toggleAuthPassword()" id="authEyeBtn">👁</button>
+    </div>
+
+    <div class="auth-row">
+      <button class="auth-btn" onclick="loginEmail()">Login</button>
+      <button class="auth-btn" onclick="registerEmail()">Registrati</button>
+    </div>
+
+    <button class="ghost-btn" onclick="loginGoogle()">Continua con Google</button>
+    <button class="auth-link-btn" onclick="resetPassword()">Password dimenticata?</button>
+    <div class="auth-sub" id="authError" style="margin-top:14px;color:#FF8C42"></div>
+  </div>
+</div>
+
+<div class="app">
+<div class="topbar">
+<div class="brand"><div class="brand-icon">📡</div>GeoChat</div>
+<div class="top-actions">
+<button class="logout-btn" onclick="logout()">Logout</button>
+<button class="profile-btn" onclick="showPage('profile')" id="profileBtn">?</button>
+<button class="theme-btn" onclick="toggleTheme()" id="themeBtn">☀️</button>
+</div>
+</div>
+
+<section id="page-chat" class="page active">
+<div class="panel hero">
+<div class="radar-wrap"><div class="radar"></div></div>
+<div class="status-pill"><span id="dot" class="dot"></span><span id="statusText">SCANSIONE AREA...</span></div>
+<div class="distance" id="distanceText">-- m</div>
+<div class="sub" id="subStatus">Attendi il segnale GPS</div>
+</div>
+
+<div class="panel">
+<div class="chat-top">
+<div class="chat-title" id="chatTitle">CHAT ZONA</div>
+<div class="badges">
+<div class="badge online-badge" id="onlineBadge">👥 0</div>
+<div class="badge" id="chatBadge">LOCKED</div>
+</div>
+</div>
+
+<div class="settings-row">
+<button class="toggle-btn" id="soundBtn" onclick="toggleSound()">🔔 Suono</button>
+<button class="toggle-btn" id="vibrationBtn" onclick="toggleVibration()">📳 Vibrazione</button>
+<button class="toggle-btn" id="notificationBtn" onclick="requestNotificationPermission()">📲 Notifiche</button>
+</div>
+
+<div id="pinnedBanner" class="pinned-banner"></div>
+
+<div id="locked">🔒 Accesso consentito solo dentro l’area.</div>
+
+<div id="chat">
+<div id="messages"></div>
+<div class="input-row">
+<input id="message" placeholder="Trasmetti messaggio..." maxlength="300" />
+<button class="send-btn" onclick="sendMessage()">➤</button>
+</div>
+</div>
+</div>
+</section>
+
+<section id="page-map" class="page">
+<div class="panel">
+<div class="page-title">🗺️ MAPPA ZONA</div>
+<div class="sub">Qui vedi l’area attiva, il raggio e la tua posizione.</div>
+<div id="map"></div>
+<div class="map-action-row">
+<button class="map-action-btn" onclick="centerMapOnUser()">📍 La mia posizione</button>
+<button class="map-action-btn" id="mapLayerBtn" onclick="toggleMapLayer()">🛰 Satellite</button>
+</div>
+<div class="map-info">
+<div class="info-box"><div class="info-label">Modalità</div><div class="info-value" id="areaModeText">Raggio</div></div>
+<div class="info-box"><div class="info-label">Raggio</div><div class="info-value" id="radiusText">-- m</div></div>
+<div class="info-box"><div class="info-label">Centro</div><div class="info-value" id="centerText">--</div></div>
+<div class="info-box"><div class="info-label">Stato</div><div class="info-value" id="mapStatusText">--</div></div>
+</div>
+</div>
+
+<div class="panel admin-panel admin-only" id="mapAdminPanel">
+<div class="admin-title">🎛 Gestione area</div>
+<div class="admin-sub">Modifica il raggio e salva la tua posizione attuale come centro area.</div>
+<input class="admin-number" id="adminRadiusInput" type="number" min="0" step="1" placeholder="Raggio in metri" />
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="saveAdminRadius()">💾 Salva raggio</button>
+<button class="admin-btn" onclick="saveCurrentCenter()">📍 Usa mia posizione</button>
+</div>
+<div class="admin-status" id="areaAdminStatus">Area: caricamento...</div>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn" onclick="closeMainArea()">🛑 Chiudi raggio</button>
+<button class="admin-btn secondary" onclick="saveAdminRadius()">✅ Riattiva</button>
+</div>
+
+<div class="admin-section">
+<div class="admin-label">➕ Crea nuova area</div>
+<div class="admin-sub">Crea una chat separata con raggio oppure con perimetro personalizzato disegnato sulla mappa.</div>
+<input class="admin-number" id="newAreaNameInput" type="text" placeholder="Nome area es. Piazza Centro" />
+<div class="color-row">
+<label for="newAreaColorInput">🎨 Colore area</label>
+<input class="color-picker" id="newAreaColorInput" type="color" value="#22c55e" />
+</div>
+
+<div class="draw-mode-box">
+<div class="draw-mode-tabs">
+<button class="draw-tab active" id="radiusModeBtn" onclick="setAreaCreateMode('radius')">🔵 Raggio</button>
+<button class="draw-tab" id="polygonModeBtn" onclick="setAreaCreateMode('polygon')">🔶 Perimetro</button>
+</div>
+
+<div id="radiusCreateBox">
+<div class="draw-help">Usa la tua posizione GPS attuale come centro e crea un'area circolare.</div>
+<input class="admin-number" id="newAreaRadiusInput" type="number" min="1" step="1" placeholder="Raggio in metri" />
+<button class="save-btn" onclick="createRadiusArea()">➕ Crea area raggio</button>
+</div>
+
+<div id="polygonCreateBox" style="display:none">
+<div class="draw-help">Disegna da lontano cliccando sulla mappa, oppure cammina e premi “Aggiungi punto GPS”. Servono almeno 3 punti.</div>
+<div class="admin-grid">
+<button class="admin-btn secondary" onclick="addCurrentGpsPoint()">📍 Aggiungi punto GPS</button>
+<button class="admin-btn" onclick="undoPolygonPoint()">↩️ Togli ultimo</button>
+</div>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="addMapCenterPoint()">🎯 Aggiungi centro mappa</button>
+<button class="admin-btn secondary" onclick="enableMapPointMode()">👆 Tocca mappa ON</button>
+</div>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="deleteSelectedPolygonPoint()">🎯 Elimina selezionato</button>
+<button class="admin-btn" onclick="resetPolygonPoints()">🗑 Reset punti</button>
+<button class="admin-btn secondary" onclick="createPolygonArea()">💾 Salva perimetro</button>
+</div>
+<div class="point-list" id="polygonPointsList">Nessun punto inserito.</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="page-profile" class="page">
+<div class="panel profile-card">
+<div class="big-avatar" id="profilePageAvatar">?</div>
+<div class="page-title" id="profilePageName">Profilo</div>
+<div class="profile-email" id="profileEmail"></div>
+<button class="save-btn" onclick="openProfile()">Modifica profilo</button>
+<button class="ghost-btn" onclick="logout()">Logout</button>
+</div>
+</section>
+
+<section id="page-admin" class="page admin-only">
+<div class="panel admin-panel" id="adminPanel">
+<div class="admin-title">👑 ADMIN PANEL</div>
+<div class="admin-sub" id="roleBadge">Ruolo: caricamento...</div>
+
+<div class="admin-section owner-only" id="ownerRolesPanel" style="display:none">
+<div class="admin-label">🧬 Gerarchia ruoli</div>
+<div class="admin-sub">Solo l’Owner può assegnare o rimuovere ruoli. Admin e Helper non possono promuovere altri utenti.</div>
+<input class="admin-number" id="roleUidInput" type="text" placeholder="UID utente da promuovere" />
+<select class="admin-select" id="roleSelect" style="margin-top:10px">
+<option value="helper">Helper</option>
+<option value="admin">Admin</option>
+<option value="user">Rimuovi ruolo</option>
+</select>
+<button class="save-btn" onclick="saveUserRole()">💾 Salva ruolo</button>
+<div class="admin-user-list" id="rolesList"></div>
+</div>
+
+<div class="admin-grid">
+<button class="admin-btn" onclick="clearChat()">🧹 Svuota chat</button>
+<button class="admin-btn secondary" onclick="resetPresence()">👥 Reset online</button>
+</div>
+
+<div class="admin-section">
+<div class="admin-label">🧭 Entra in una chat area</div>
+<div class="admin-sub">Come admin puoi leggere e scrivere in qualsiasi area anche se non sei fisicamente lì.</div>
+<select class="admin-select" id="adminAreaSelect" onchange="adminEnterSelectedArea()"></select>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="adminEnterSelectedArea()">🚀 Entra area</button>
+<button class="admin-btn" onclick="adminExitManualArea()">📍 Torna GPS</button>
+</div>
+<div class="admin-status" id="adminAreaSelectStatus">Modalità GPS automatica.</div>
+</div>
+
+<div class="admin-section">
+<div class="admin-label">📌 Messaggio fissato</div>
+<textarea class="admin-input" id="pinnedInput" placeholder="Scrivi un messaggio admin da mostrare sopra la chat..."></textarea>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="savePinnedMessage()">📌 Salva avviso</button>
+<button class="admin-btn" onclick="clearPinnedMessage()">✖ Rimuovi</button>
+</div>
+</div>
+
+<div class="admin-section">
+<div class="admin-label">👥 Utenti online / ban</div>
+<div class="admin-sub">Puoi bannare o sbloccare utenti presenti nella zona.</div>
+<div class="admin-user-list" id="adminUsersList"></div>
+</div>
+
+<div class="admin-section">
+<div class="admin-label">🚫 Utenti bannati / sblocca</div>
+<div class="admin-sub">Qui restano visibili anche gli utenti bannati che non sono più online.</div>
+<div class="admin-user-list" id="bannedUsersList"></div>
+</div>
+
+<div class="admin-section">
+<div class="admin-label">🗺️ Aree personalizzate</div>
+<div class="admin-sub">Ogni area attiva ha la sua chat. Puoi attivare, disattivare o eliminare le aree.</div>
+<div class="admin-user-list" id="areasList"></div>
+</div>
+
+<div class="admin-section">
+<div class="admin-label">✏️ Modifica area esistente</div>
+<div class="admin-sub">Seleziona un’area già creata, modifica nome/colore/raggio o i punti del perimetro e salva.</div>
+<div id="editAreaBox" class="draw-mode-box">
+<div class="admin-sub">Nessuna area selezionata. Premi “Modifica” dalla lista aree.</div>
+</div>
+</div>
+</div>
+</section>
+
+<div class="footer">GEOCHAT SYSTEM · POSITION BASED ACCESS</div>
+</div>
+
+<nav class="bottom-nav">
+<button id="nav-chat" class="nav-btn active" onclick="showPage('chat')">💬<br>Chat</button>
+<button id="nav-map" class="nav-btn" onclick="showPage('map')">🗺️<br>Mappa</button>
+<button id="nav-profile" class="nav-btn" onclick="showPage('profile')">👤<br>Profilo</button>
+<button id="nav-admin" class="nav-btn admin-only" onclick="showPage('admin')">👑<br>Admin</button>
+</nav>
+
+<div class="modal" id="profileModal">
+<div class="modal-card">
+<div class="modal-title">PROFILO</div>
+<div class="modal-sub">Scegli nickname e immagine profilo</div>
+
+<div class="big-avatar" id="bigAvatar">?</div>
+
+<input type="file" id="avatarFile" accept="image/*" style="display:none" />
+<button class="photo-btn" onclick="document.getElementById('avatarFile').click()">Cambia foto</button>
+
+<input id="nickname" placeholder="Il tuo nickname" maxlength="30" />
+
+<button class="save-btn" onclick="saveProfile()">Salva profilo</button>
+<button class="close-btn" onclick="closeProfile()">Chiudi</button>
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { 
+  getFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, setDoc, where, getDoc, getDocs, deleteDoc
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut, sendPasswordResetEmail
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig={
+apiKey:"AIzaSyD7cztFTFUz_zSiGeBbibzERV14KpKNhQw",
+authDomain:"geochat-51d5c.firebaseapp.com",
+projectId:"geochat-51d5c",
+storageBucket:"geochat-51d5c.firebasestorage.app",
+messagingSenderId:"663629006541",
+appId:"1:663629006541:web:0fda395d92f15fb7c4cb84"
+};
+
+const app=initializeApp(firebaseConfig);
+const db=getFirestore(app);
+const auth=getAuth(app);
+const provider=new GoogleAuthProvider();
+const OWNER_UID="YO46psP0c9VIotrxUdNmEUevkZn1";
+const ADMIN_UID=OWNER_UID;
+let currentRole="user";
+let isOwner=false;
+let isAdmin=false;
+let isHelper=false;
+let roleMap={};
+const notifyAudio=new Audio("notifica.mp3");
+notifyAudio.preload="auto";
+
+const DEFAULT_CENTER_LAT=40.61581525171119;
+const DEFAULT_CENTER_LNG=15.047397231044794;
+const DEFAULT_RADIUS=15;
+
+let areaCenterLat=DEFAULT_CENTER_LAT;
+let areaCenterLng=DEFAULT_CENTER_LNG;
+let areaRadius=DEFAULT_RADIUS;
+let currentAreaId="main";
+let currentAreaName="Area principale";
+let adminManualAreaId=null;
+let adminManualAreaName="";
+let mapPointMode=true;
+let customAreas=[];
+let latestMessageDocs=[];
+let customAreaCircles={};
+let createAreaMode="radius";
+let polygonDraftPoints=[];
+let polygonDraftMarkers=[];
+let polygonDraftLayer=null;
+let selectedPolygonPointIndex=null;
+let editingAreaId=null;
+let editAreaDraftPoints=[];
+let editAreaDraftMarkers=[];
+let editAreaDraftLayer=null;
+let selectedEditPointIndex=null;
+let editRadiusCenterLat=null;
+let editRadiusCenterLng=null;
+let editPointMode=true;
+let latestUserLat=null;
+let latestUserLng=null;
+
+let currentUser=null;
+let userId=null;
+let inside=false;
+let firstSnapshot=true;
+
+let profile={name:"",avatar:""};
+let unsubscribeMessages=null;
+let unsubscribePresence=null;
+let unsubscribePinned=null;
+let unsubscribeOwnBan=null;
+let unsubscribeBans=null;
+let unsubscribeAreas=null;
+let unsubscribeRoles=null;
+let isBanned=false;
+let latestOnlineUsers=[];
+let activeBans={};
+let allBannedUsers=[];
+let map=null;
+let normalTileLayer=null;
+let satelliteTileLayer=null;
+let currentMapLayer="normal";
+let shouldAutoFitMap=true;
+let lastMapInteractionAt=0;
+let latestAppConfig={};
+let userMarker=null;
+let areaCircle=null;
+
+let soundEnabled=localStorage.getItem("geochat_sound")==="true";
+let vibrationEnabled=localStorage.getItem("geochat_vibration")==="true";
+let systemNotificationsEnabled=localStorage.getItem("geochat_notifications")==="true";
+let lastInsideForNotify=false;
+let lastAreaIdForNotify=null;
+let areaNotifyReady=false;
+let lastPinnedTextByArea={};
+let notificationCooldowns={};
+
+const nicknameInput=document.getElementById("nickname");
+let profileSetupRequired=false;
+
+function applyRole(role){
+currentRole=(userId===OWNER_UID)?"owner":(role||"user");
+isOwner=currentRole==="owner";
+isAdmin=isOwner || currentRole==="admin";
+isHelper=isAdmin || currentRole==="helper";
+document.querySelectorAll(".admin-only").forEach(el=>el.style.display=isHelper?"block":"none");
+const adminPanel=document.getElementById("adminPanel");
+if(adminPanel) adminPanel.style.display=isHelper?"block":"none";
+const ownerPanel=document.getElementById("ownerRolesPanel");
+if(ownerPanel) ownerPanel.style.display=isOwner?"block":"none";
+const roleBadge=document.getElementById("roleBadge");
+if(roleBadge) roleBadge.innerText="Ruolo: "+(isOwner?"OWNER 👑":isAdmin?"ADMIN 🛡️":isHelper?"HELPER 🔧":"USER");
+}
+
+async function loadCurrentRole(){
+try{
+if(userId===OWNER_UID){applyRole("owner");return;}
+const snap=await getDoc(doc(db,"roles",userId));
+applyRole(snap.exists()?snap.data().role:"user");
+}catch(e){console.log("role load error",e);applyRole("user");}
+}
+
+function renderRolesList(){
+const box=document.getElementById("rolesList");
+if(!box || !isOwner)return;
+const entries=Object.entries(roleMap).filter(([uid,data])=>data && data.role && data.role!=="user");
+if(entries.length===0){box.innerHTML=`<div class="admin-sub">Nessun ruolo assegnato.</div>`;return;}
+box.innerHTML="";
+entries.forEach(([uid,data])=>{
+const row=document.createElement("div");
+row.className="admin-user";
+row.innerHTML=`
+<div class="admin-user-main">
+<div class="admin-user-name">${escapeHtml((data.role||"user").toUpperCase())}</div>
+<div class="admin-user-id">${uid}</div>
+</div>
+<button class="admin-mini-btn" onclick="removeUserRole('${uid}')">Rimuovi</button>
+`;
+box.appendChild(row);
+});
+}
+
+window.saveUserRole=async function(){
+if(!isOwner)return;
+const uid=(document.getElementById("roleUidInput").value||"").trim();
+const role=(document.getElementById("roleSelect").value||"user").trim();
+if(!uid){alert("Inserisci UID utente");return;}
+if(uid===OWNER_UID){alert("L’Owner non può essere modificato");return;}
+if(!["user","helper","admin"].includes(role)){alert("Ruolo non valido");return;}
+await setDoc(doc(db,"roles",uid),{role:role,updatedAt:Date.now(),updatedBy:userId},{merge:true});
+alert(role==="user"?"Ruolo rimosso":"Ruolo assegnato: "+role);
+};
+
+window.removeUserRole=async function(uid){
+if(!isOwner || uid===OWNER_UID)return;
+if(!confirm("Rimuovere il ruolo a questo utente?"))return;
+await setDoc(doc(db,"roles",uid),{role:"user",updatedAt:Date.now(),updatedBy:userId},{merge:true});
+};
+
+function normalizeUsername(name){
+return (name||"").trim().toLowerCase().replace(/\s+/g,"_").replace(/[^a-z0-9_.-]/g,"").slice(0,30);
+}
+
+async function resolveLoginIdentifier(identifier){
+const value=(identifier||"").trim();
+if(value.includes("@")) return value;
+const username=normalizeUsername(value);
+if(!username) throw new Error("Inserisci email o nickname");
+const snap=await getDoc(doc(db,"usernames",username));
+if(!snap.exists()) throw new Error("Nickname non trovato. Accedi con email almeno una volta.");
+const data=snap.data();
+if(!data.email) throw new Error("Email non collegata a questo nickname");
+return data.email;
+}
+
+async function syncUsernameMapping(name,email){
+try{
+const username=normalizeUsername(name);
+if(!username || !email || !userId)return;
+await setDoc(doc(db,"usernames",username),{
+uid:userId,
+email:email,
+name:name,
+updatedAt:Date.now()
+},{merge:true});
+}catch(e){console.log("username sync error",e);}
+}
+
+window.toggleAuthPassword=function(){
+const input=document.getElementById("authPassword");
+const btn=document.getElementById("authEyeBtn");
+if(!input)return;
+const visible=input.type==="text";
+input.type=visible?"password":"text";
+if(btn) btn.innerText=visible?"👁":"🙈";
+};
+
+window.loginEmail=async function(){
+try{
+clearAuthError();
+const identifier=document.getElementById("authEmail").value.trim();
+const email=await resolveLoginIdentifier(identifier);
+const pass=document.getElementById("authPassword").value;
+await signInWithEmailAndPassword(auth,email,pass);
+}catch(e){showAuthError(e.message);}
+};
+
+window.registerEmail=async function(){
+try{
+clearAuthError();
+const email=document.getElementById("authEmail").value.trim();
+const pass=document.getElementById("authPassword").value;
+if(!email.includes("@")){showAuthError("Per registrarti usa un'email. Dopo potrai accedere col nickname.");return;}
+await createUserWithEmailAndPassword(auth,email,pass);
+}catch(e){showAuthError(e.message);}
+};
+
+window.resetPassword=async function(){
+try{
+clearAuthError();
+const identifier=document.getElementById("authEmail").value.trim();
+const email=await resolveLoginIdentifier(identifier);
+await sendPasswordResetEmail(auth,email);
+showAuthError("Email di recupero inviata. Controlla la posta.");
+}catch(e){showAuthError(e.message);}
+};
+
+window.loginGoogle=async function(){
+try{
+clearAuthError();
+await signInWithPopup(auth,provider);
+}catch(e){showAuthError(e.message);}
+};
+
+window.logout=async function(){
+inside=false;
+await updatePresence();
+await signOut(auth);
+location.reload();
+};
+
+function showAuthError(msg){
+document.getElementById("authError").innerText=msg;
+}
+function clearAuthError(){
+document.getElementById("authError").innerText="";
+}
+
+onAuthStateChanged(auth,async(user)=>{
+if(user){
+currentUser=user;
+userId=user.uid;
+await loadCurrentRole();
+document.getElementById("authScreen").style.display="none";
+await loadProfile();
+startListeners();
+updatePresence();
+}else{
+currentUser=null;
+userId=null;
+currentRole="user";
+isOwner=false;
+isAdmin=false;
+isHelper=false;
+isBanned=false;
+latestOnlineUsers=[];
+activeBans={};
+allBannedUsers=[];
+if(unsubscribeMessages) unsubscribeMessages();
+if(unsubscribePresence) unsubscribePresence();
+if(unsubscribePinned) unsubscribePinned();
+if(unsubscribeOwnBan) unsubscribeOwnBan();
+if(unsubscribeBans) unsubscribeBans();
+if(unsubscribeAreas) unsubscribeAreas();
+if(unsubscribeRoles) unsubscribeRoles();
+if(unsubscribeRoles) unsubscribeRoles();
+if(unsubscribePinned) unsubscribePinned();
+if(unsubscribeOwnBan) unsubscribeOwnBan();
+if(unsubscribeBans) unsubscribeBans();
+document.querySelectorAll(".admin-only").forEach(el=>el.style.display="none");
+document.getElementById("adminPanel").style.display="none";
+document.getElementById("authScreen").style.display="flex";
+}
+});
+
+async function loadProfile(){
+const ref=doc(db,"profiles",userId);
+const snap=await getDoc(ref);
+
+if(snap.exists()){
+profile=snap.data();
+profileSetupRequired=!profile.name;
+}else{
+profile={
+name:"",
+avatar: currentUser.photoURL || ""
+};
+profileSetupRequired=true;
+}
+
+nicknameInput.value=profile.name||"";
+refreshProfileUI();
+if(profile.name && currentUser && currentUser.email){
+await syncUsernameMapping(profile.name,currentUser.email);
+}
+
+if(profileSetupRequired){
+setTimeout(()=>openProfile(),500);
+}
+}
+
+function refreshSettingsUI(){
+document.getElementById("soundBtn").classList.toggle("active",soundEnabled);
+document.getElementById("vibrationBtn").classList.toggle("active",vibrationEnabled);
+document.getElementById("soundBtn").innerText=soundEnabled?"🔔 Suono ON":"🔕 Suono OFF";
+document.getElementById("vibrationBtn").innerText=vibrationEnabled?"📳 Vibrazione ON":"📴 Vibrazione OFF";
+const notificationBtn=document.getElementById("notificationBtn");
+if(notificationBtn){
+const allowed=(typeof Notification!=="undefined" && Notification.permission==="granted" && systemNotificationsEnabled);
+notificationBtn.classList.toggle("active",allowed);
+notificationBtn.innerText=allowed?"📲 Notifiche ON":"📲 Notifiche";
+}
+}
+
+window.toggleSound=function(){
+soundEnabled=!soundEnabled;
+localStorage.setItem("geochat_sound",soundEnabled);
+refreshSettingsUI();
+if(soundEnabled) playNotifySound();
+};
+
+window.toggleVibration=function(){
+vibrationEnabled=!vibrationEnabled;
+localStorage.setItem("geochat_vibration",vibrationEnabled);
+refreshSettingsUI();
+if(vibrationEnabled && navigator.vibrate) navigator.vibrate(80);
+};
+
+function playNotifySound(){
+try{
+notifyAudio.currentTime=0;
+notifyAudio.play();
+}catch(e){console.log("audio error",e);}
+}
+
+function notifyNewMessage(){
+if(soundEnabled) playNotifySound();
+if(vibrationEnabled){
+try{
+if(navigator.vibrate) navigator.vibrate([120,60,120]);
+}catch(e){}
+}
+}
+
+function showToast(message){
+const oldToast=document.getElementById("geoToast");
+if(oldToast) oldToast.remove();
+const toast=document.createElement("div");
+toast.id="geoToast";
+toast.innerText=message;
+toast.style.position="fixed";
+toast.style.left="50%";
+toast.style.bottom="104px";
+toast.style.transform="translateX(-50%)";
+toast.style.zIndex="9999";
+toast.style.maxWidth="calc(100% - 34px)";
+toast.style.padding="12px 16px";
+toast.style.borderRadius="18px";
+toast.style.background="rgba(14,18,38,.94)";
+toast.style.color="#fff";
+toast.style.border="1px solid rgba(255,140,66,.35)";
+toast.style.boxShadow="0 18px 50px rgba(0,0,0,.45)";
+toast.style.fontWeight="800";
+toast.style.textAlign="center";
+toast.style.backdropFilter="blur(14px)";
+document.body.appendChild(toast);
+setTimeout(()=>{toast.style.opacity="0";toast.style.transition="opacity .25s ease";},2300);
+setTimeout(()=>toast.remove(),2700);
+}
+
+function canTriggerNotification(key,delay=2500){
+if(!key)return true;
+const now=Date.now();
+if(notificationCooldowns[key] && now-notificationCooldowns[key]<delay)return false;
+notificationCooldowns[key]=now;
+return true;
+}
+
+window.requestNotificationPermission=async function(){
+if(typeof Notification==="undefined"){
+showToast("Notifiche non supportate da questo browser");
+return;
+}
+try{
+const result=await Notification.requestPermission();
+systemNotificationsEnabled=(result==="granted");
+localStorage.setItem("geochat_notifications",systemNotificationsEnabled?"true":"false");
+refreshSettingsUI();
+if(systemNotificationsEnabled){
+showToast("Notifiche attivate");
+showSystemNotification("GeoChat", "Notifiche attivate");
+}else{
+showToast("Permesso notifiche non concesso");
+}
+}catch(e){
+console.log("notification permission error",e);
+showToast("Errore attivazione notifiche");
+}
+};
+
+function showSystemNotification(title,body){
+try{
+if(!systemNotificationsEnabled)return;
+if(typeof Notification==="undefined")return;
+if(Notification.permission!=="granted")return;
+const notification=new Notification(title,{
+body:body,
+icon:"./icon-192.png",
+badge:"./icon-192.png",
+tag:"geochat-"+title+"-"+body,
+renotify:false
+});
+setTimeout(()=>notification.close(),5000);
+}catch(e){console.log("system notification error",e);}
+}
+
+function triggerGeoNotification(title,body,key){
+if(!canTriggerNotification(key))return;
+notifyNewMessage();
+showToast(body);
+showSystemNotification(title,body);
+}
+
+function handleAreaEntryNotification(){
+if(!currentUser)return;
+const adminManual=isAdmin && adminManualAreaId;
+if(isBanned){
+lastInsideForNotify=false;
+lastAreaIdForNotify=null;
+return;
+}
+if(inside && !adminManual){
+if(areaNotifyReady && (!lastInsideForNotify || lastAreaIdForNotify!==currentAreaId)){
+triggerGeoNotification("GeoChat", "Sei entrato in " + currentAreaName, "area-entry-"+currentAreaId);
+}
+lastInsideForNotify=true;
+lastAreaIdForNotify=currentAreaId;
+}else{
+lastInsideForNotify=false;
+lastAreaIdForNotify=null;
+}
+areaNotifyReady=true;
+}
+
+function refreshProfileUI(){
+const btn=document.getElementById("profileBtn");
+const big=document.getElementById("bigAvatar");
+const pageAvatar=document.getElementById("profilePageAvatar");
+
+if(profile.avatar){
+btn.innerHTML=`<img src="${profile.avatar}">`;
+big.innerHTML=`<img src="${profile.avatar}">`;
+if(pageAvatar) pageAvatar.innerHTML=`<img src="${profile.avatar}">`;
+}else{
+const letter=profile.name?profile.name[0].toUpperCase():"?";
+btn.innerText=letter;
+big.innerText=letter;
+if(pageAvatar) pageAvatar.innerText=letter;
+}
+const pageName=document.getElementById("profilePageName");
+const profileEmail=document.getElementById("profileEmail");
+if(pageName) pageName.innerText=profile.name||"Profilo";
+if(profileEmail && currentUser) profileEmail.innerText=currentUser.email||"Account Google";
+}
+
+window.openProfile=function(){
+nicknameInput.value=profile.name||"";
+refreshProfileUI();
+document.getElementById("profileModal").style.display="flex";
+};
+
+window.closeProfile=function(){
+if(profileSetupRequired && !profile.name){
+alert("Prima crea il tuo profilo per continuare");
+return;
+}
+if(profile.name){
+document.getElementById("profileModal").style.display="none";
+}
+};
+
+window.saveProfile=async function(){
+const name=nicknameInput.value.trim();
+if(name.length<2){
+alert("Scegli un nickname di almeno 2 caratteri");
+return;
+}
+
+profile.name=name;
+
+await setDoc(doc(db,"profiles",userId),{
+name:profile.name,
+avatar:profile.avatar||""
+});
+if(currentUser && currentUser.email){
+await syncUsernameMapping(profile.name,currentUser.email);
+}
+
+profileSetupRequired=false;
+refreshProfileUI();
+document.getElementById("profileModal").style.display="none";
+await updatePresence();
+};
+
+document.getElementById("avatarFile").addEventListener("change",function(){
+const file=this.files[0];
+if(!file)return;
+const reader=new FileReader();
+reader.onload=function(e){
+resizeImage(e.target.result,120,function(smallImage){
+profile.avatar=smallImage;
+refreshProfileUI();
+});
+};
+reader.readAsDataURL(file);
+});
+
+function resizeImage(src,size,callback){
+const img=new Image();
+img.onload=function(){
+const canvas=document.createElement("canvas");
+canvas.width=size;canvas.height=size;
+const ctx=canvas.getContext("2d");
+const minSide=Math.min(img.width,img.height);
+const sx=(img.width-minSide)/2;
+const sy=(img.height-minSide)/2;
+ctx.drawImage(img,sx,sy,minSide,minSide,0,0,size,size);
+callback(canvas.toDataURL("image/jpeg",0.7));
+};
+img.src=src;
+}
+
+function checkArea(position){
+const lat=position.coords.latitude;
+const lng=position.coords.longitude;
+latestUserLat=lat;
+latestUserLng=lng;
+updateCurrentAreaFromPosition();
+renderAccessState();
+updateMap();
+updatePresence();
+}
+
+function getAreaCandidates(lat,lng){
+const candidates=[];
+if(areaRadius>0){
+const distance=getDistance(lat,lng,areaCenterLat,areaCenterLng);
+if(distance<=areaRadius){
+candidates.push({id:"main",name:"Area principale",distance:distance,radius:areaRadius,centerLat:areaCenterLat,centerLng:areaCenterLng});
+}
+}
+customAreas.forEach(area=>{
+if(area.active!==true)return;
+if(area.type==="radius"){
+if(typeof area.centerLat!=="number" || typeof area.centerLng!=="number" || typeof area.radius!=="number")return;
+const distance=getDistance(lat,lng,area.centerLat,area.centerLng);
+if(distance<=area.radius){
+candidates.push({id:area.id,name:area.name||"Area",distance:distance,radius:area.radius,centerLat:area.centerLat,centerLng:area.centerLng});
+}
+return;
+}
+if(area.type==="polygon" && Array.isArray(area.points) && area.points.length>=3){
+if(isPointInPolygon(lat,lng,area.points)){
+candidates.push({id:area.id,name:area.name||"Area",distance:0,radius:0,centerLat:lat,centerLng:lng});
+}
+}
+});
+candidates.sort((a,b)=>a.distance-b.distance);
+return candidates;
+}
+
+function updateCurrentAreaFromPosition(){
+const previousAreaId=currentAreaId;
+
+if(isHelper && adminManualAreaId){
+const manualArea=getAreaById(adminManualAreaId);
+if(manualArea){
+currentAreaId=manualArea.id;
+currentAreaName=manualArea.name;
+inside=true;
+document.getElementById("distanceText").innerText="ADMIN";
+if(previousAreaId!==currentAreaId){
+firstSnapshot=true;
+renderMessages();
+renderPinnedBanner();
+renderAdminUsers();
+}
+handleAreaEntryNotification();
+refreshAdminAreaSelectUI();
+return;
+}else{
+adminManualAreaId=null;
+adminManualAreaName="";
+}
+}
+
+if(latestUserLat===null || latestUserLng===null)return;
+const candidates=getAreaCandidates(latestUserLat,latestUserLng);
+if(candidates.length>0){
+const selected=candidates[0];
+currentAreaId=selected.id;
+currentAreaName=selected.name;
+inside=true;
+document.getElementById("distanceText").innerText=selected.distance.toFixed(2)+" m";
+}else{
+currentAreaId="main";
+currentAreaName="Area principale";
+inside=false;
+const distance=getDistance(latestUserLat,latestUserLng,areaCenterLat,areaCenterLng);
+document.getElementById("distanceText").innerText=distance.toFixed(2)+" m";
+}
+if(previousAreaId!==currentAreaId){
+firstSnapshot=true;
+renderMessages();
+renderPinnedBanner();
+renderAdminUsers();
+}
+handleAreaEntryNotification();
+refreshAdminAreaSelectUI();
+}
+
+function getAreaById(areaId){
+if(areaId==="main"){
+return {id:"main",name:"Area principale",type:"radius",active:areaRadius>0,centerLat:areaCenterLat,centerLng:areaCenterLng,radius:areaRadius};
+}
+return customAreas.find(a=>a.id===areaId)||null;
+}
+
+function refreshAdminAreaSelectUI(){
+if(!isHelper)return;
+const select=document.getElementById("adminAreaSelect");
+const status=document.getElementById("adminAreaSelectStatus");
+if(!select)return;
+const oldValue=select.value;
+let html=`<option value="">📍 Automatico GPS</option>`;
+html+=`<option value="main">Area principale ${areaRadius>0?"":"(chiusa)"}</option>`;
+customAreas.forEach(area=>{
+const label=(area.name||"Area")+(area.active===true?"":" (disattiva)");
+html+=`<option value="${area.id}">${escapeHtml(label)}</option>`;
+});
+select.innerHTML=html;
+select.value=adminManualAreaId || oldValue || "";
+if(status){
+status.innerText=adminManualAreaId ? `Modalità admin: stai controllando ${adminManualAreaName||currentAreaName}.` : "Modalità GPS automatica.";
+}
+}
+
+window.adminEnterSelectedArea=function(){
+if(!isHelper)return;
+const select=document.getElementById("adminAreaSelect");
+if(!select)return;
+const areaId=select.value;
+if(!areaId){
+adminExitManualArea();
+return;
+}
+const area=getAreaById(areaId);
+if(!area){alert("Area non trovata");return;}
+const previousAreaId=currentAreaId;
+adminManualAreaId=area.id;
+adminManualAreaName=area.name||"Area";
+currentAreaId=area.id;
+currentAreaName=adminManualAreaName;
+inside=true;
+document.getElementById("distanceText").innerText="ADMIN";
+if(previousAreaId!==currentAreaId){
+firstSnapshot=true;
+renderMessages();
+renderPinnedBanner();
+renderAdminUsers();
+}
+renderAccessState();
+updatePresence();
+refreshAreaAdminUI();
+refreshAdminAreaSelectUI();
+showPage("chat");
+};
+
+window.adminSelectArea=function(areaId){
+if(!isHelper)return;
+const select=document.getElementById("adminAreaSelect");
+if(select) select.value=areaId;
+adminEnterSelectedArea();
+};
+
+window.adminExitManualArea=function(){
+if(!isHelper)return;
+adminManualAreaId=null;
+adminManualAreaName="";
+updateCurrentAreaFromPosition();
+renderAccessState();
+updatePresence();
+refreshAreaAdminUI();
+refreshAdminAreaSelectUI();
+};
+
+function renderAccessState(){
+const title=document.getElementById("chatTitle");
+if(title) title.innerText=inside?"CHAT · "+currentAreaName:"CHAT ZONA";
+if(isBanned){
+document.getElementById("dot").classList.remove("ok");
+document.getElementById("statusText").innerText="UTENTE BANNATO";
+document.getElementById("subStatus").innerText="Non puoi accedere alla chat";
+document.getElementById("chat").style.display="none";
+document.getElementById("locked").style.display="block";
+document.getElementById("locked").innerText="🚫 Sei stato bannato da questa zona.";
+document.getElementById("chatBadge").innerText="BANNED";
+const mst=document.getElementById("mapStatusText"); if(mst) mst.innerText="Bannato";
+return;
+}
+
+document.getElementById("locked").innerText="🔒 Accesso consentito solo dentro l’area.";
+
+if(inside){
+document.getElementById("dot").classList.add("ok");
+document.getElementById("statusText").innerText="AREA SBLOCCATA";
+document.getElementById("subStatus").innerText="Sei dentro il perimetro";
+document.getElementById("chat").style.display="block";
+document.getElementById("locked").style.display="none";
+document.getElementById("chatBadge").innerText="LIVE";
+const mst=document.getElementById("mapStatusText"); if(mst) mst.innerText="Dentro";
+}else{
+document.getElementById("dot").classList.remove("ok");
+document.getElementById("statusText").innerText="FUORI AREA";
+document.getElementById("subStatus").innerText="Avvicinati alla zona attiva";
+document.getElementById("chat").style.display="none";
+document.getElementById("locked").style.display="block";
+document.getElementById("chatBadge").innerText="LOCKED";
+const mst=document.getElementById("mapStatusText"); if(mst) mst.innerText="Fuori";
+}
+}
+
+function gpsError(){
+document.getElementById("statusText").innerText="GPS OFFLINE";
+document.getElementById("subStatus").innerText="Controlla i permessi posizione";
+}
+
+function getDistance(lat1,lon1,lat2,lon2){
+const R=6371000;
+const dLat=(lat2-lat1)*Math.PI/180;
+const dLon=(lon2-lon1)*Math.PI/180;
+const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function isPointInPolygon(lat,lng,points){
+let insidePoly=false;
+for(let i=0,j=points.length-1;i<points.length;j=i++){
+const xi=points[i].lng, yi=points[i].lat;
+const xj=points[j].lng, yj=points[j].lat;
+const intersect=((yi>lat)!==(yj>lat)) && (lng < (xj-xi)*(lat-yi)/(yj-yi)+xi);
+if(intersect) insidePoly=!insidePoly;
+}
+return insidePoly;
+}
+
+async function updatePresence(){
+if(!userId || !currentUser)return;
+try{
+await setDoc(doc(db,"presence",userId),{
+name:profile.name||"",
+inside:inside && !isBanned,
+areaId:currentAreaId,
+areaName:currentAreaName,
+lastSeen:Date.now()
+});
+}catch(e){console.log("presence error",e);}
+}
+
+setInterval(updatePresence,15000);
+
+window.addEventListener("pagehide",function(){
+inside=false;
+updatePresence();
+});
+
+navigator.geolocation.watchPosition(checkArea,gpsError,{enableHighAccuracy:true,maximumAge:3000,timeout:10000});
+
+window.sendMessage=async function(){
+if(!inside || isBanned)return;
+
+if(!currentUser){
+alert("Devi fare login");
+return;
+}
+
+if(!profile.name){
+openProfile();
+alert("Prima crea il tuo profilo");
+return;
+}
+
+const input=document.getElementById("message");
+const msg=input.value.trim();
+if(msg==="")return;
+
+try{
+await addDoc(collection(db,"messages"),{
+text:msg,
+name:profile.name,
+avatar:profile.avatar||"",
+userId:userId,
+areaId:currentAreaId,
+areaName:currentAreaName,
+time:Date.now()
+});
+
+input.value="";
+}catch(e){
+console.log("send message error",e);
+alert("Errore invio messaggio. Controlla le regole Firebase aggiornate per areaId.");
+}
+};
+
+window.deleteMessage=async function(messageId){
+if(!isHelper)return;
+if(!confirm("Eliminare questo messaggio?"))return;
+await deleteDoc(doc(db,"messages",messageId));
+};
+
+window.clearChat=async function(){
+if(!isAdmin)return;
+if(!confirm("Svuotare tutta la chat?"))return;
+const snap=await getDocs(collection(db,"messages"));
+const jobs=[];
+snap.forEach(d=>jobs.push(deleteDoc(doc(db,"messages",d.id))));
+await Promise.all(jobs);
+alert("Chat svuotata");
+};
+
+window.resetPresence=async function(){
+if(!isAdmin)return;
+if(!confirm("Resettare gli utenti online?"))return;
+const snap=await getDocs(collection(db,"presence"));
+const jobs=[];
+snap.forEach(d=>jobs.push(deleteDoc(doc(db,"presence",d.id))));
+await Promise.all(jobs);
+alert("Presenze resettate");
+};
+
+window.banUser=async function(uid){
+if(!isAdmin || uid===OWNER_UID)return;
+const target=latestOnlineUsers.find(u=>u.uid===uid);
+const name=target?target.name:"Utente";
+if(!confirm("Bannare " + (name || uid) + "?"))return;
+await setDoc(doc(db,"bans",uid),{
+name:name||"Utente",
+active:true,
+bannedAt:Date.now(),
+bannedBy:userId
+});
+};
+
+window.unbanUser=async function(uid){
+if(!isAdmin)return;
+const target=latestOnlineUsers.find(u=>u.uid===uid) || allBannedUsers.find(u=>u.uid===uid);
+const name=target?target.name:"Utente";
+if(!confirm("Sbloccare " + (name || uid) + "?"))return;
+await setDoc(doc(db,"bans",uid),{
+name:name||"Utente",
+active:false,
+unbannedAt:Date.now(),
+unbannedBy:userId
+},{merge:true});
+};
+
+window.saveAdminRadius=async function(){
+if(!isAdmin)return;
+const value=Number(document.getElementById("adminRadiusInput").value);
+if(value<0 || Number.isNaN(value)){
+alert("Inserisci un raggio valido in metri. Usa 0 per chiudere il raggio principale.");
+return;
+}
+await setDoc(doc(db,"appConfig","main"),{
+areaRadius:value,
+updatedAt:Date.now(),
+updatedBy:userId
+},{merge:true});
+};
+
+window.saveCurrentCenter=async function(){
+if(!isAdmin)return;
+if(latestUserLat===null || latestUserLng===null){
+alert("Aspetta che il GPS trovi la tua posizione");
+return;
+}
+if(!confirm("Impostare la tua posizione attuale come nuovo centro area?"))return;
+await setDoc(doc(db,"appConfig","main"),{
+areaCenterLat:latestUserLat,
+areaCenterLng:latestUserLng,
+updatedAt:Date.now(),
+updatedBy:userId
+},{merge:true});
+};
+
+window.closeMainArea=async function(){
+if(!isAdmin)return;
+if(!confirm("Chiudere il raggio principale? La chat principale non sarà accessibile finché il raggio resta a 0."))return;
+await setDoc(doc(db,"appConfig","main"),{
+areaRadius:0,
+updatedAt:Date.now(),
+updatedBy:userId
+},{merge:true});
+};
+
+window.createRadiusArea=async function(){
+if(!isAdmin)return;
+if(latestUserLat===null || latestUserLng===null){
+alert("Aspetta che il GPS trovi la tua posizione");
+return;
+}
+const name=(document.getElementById("newAreaNameInput").value||"").trim();
+const radius=Number(document.getElementById("newAreaRadiusInput").value);
+const color=getNewAreaColor();
+if(name.length<2){alert("Scrivi un nome area");return;}
+if(!radius || radius<1){alert("Inserisci un raggio valido");return;}
+await addDoc(collection(db,"areas"),{
+name:name,
+type:"radius",
+active:true,
+color:color,
+centerLat:latestUserLat,
+centerLng:latestUserLng,
+radius:radius,
+createdAt:Date.now(),
+createdBy:userId
+});
+document.getElementById("newAreaNameInput").value="";
+document.getElementById("newAreaRadiusInput").value="";
+alert("Area creata");
+};
+
+function getNewAreaColor(){
+const input=document.getElementById("newAreaColorInput");
+return input && input.value ? input.value : "#22c55e";
+}
+
+window.setAreaCreateMode=function(mode){
+createAreaMode=mode;
+const radiusBox=document.getElementById("radiusCreateBox");
+const polygonBox=document.getElementById("polygonCreateBox");
+const radiusBtn=document.getElementById("radiusModeBtn");
+const polygonBtn=document.getElementById("polygonModeBtn");
+if(radiusBox) radiusBox.style.display=mode==="radius"?"block":"none";
+if(polygonBox) polygonBox.style.display=mode==="polygon"?"block":"none";
+if(radiusBtn) radiusBtn.classList.toggle("active",mode==="radius");
+if(polygonBtn) polygonBtn.classList.toggle("active",mode==="polygon");
+if(mode==="polygon"){
+showPage("map");
+setTimeout(()=>{initMap();updateDraftPolygon();},150);
+}
+};
+
+function addPolygonPoint(lat,lng,source){
+if(!isAdmin)return;
+polygonDraftPoints.push({lat:lat,lng:lng});
+selectedPolygonPointIndex=polygonDraftPoints.length-1;
+shouldAutoFitMap=false;
+updateDraftPolygon();
+}
+
+window.addCurrentGpsPoint=function(){
+if(!isAdmin)return;
+if(latestUserLat===null || latestUserLng===null){alert("Aspetta che il GPS trovi la tua posizione");return;}
+addPolygonPoint(latestUserLat,latestUserLng,"gps");
+};
+
+window.addMapCenterPoint=function(){
+if(!isAdmin)return;
+if(!map){alert("Apri prima la mappa");return;}
+const center=map.getCenter();
+addPolygonPoint(center.lat,center.lng,"map-center");
+};
+
+window.enableMapPointMode=function(){
+if(!isAdmin)return;
+mapPointMode=true;
+showPage("map");
+alert("Tocca sulla mappa per aggiungere punti al perimetro.");
+};
+
+window.undoPolygonPoint=function(){
+if(!isAdmin)return;
+polygonDraftPoints.pop();
+updateDraftPolygon();
+};
+
+window.resetPolygonPoints=function(){
+if(!isAdmin)return;
+if(polygonDraftPoints.length && !confirm("Cancellare tutti i punti del perimetro?"))return;
+polygonDraftPoints=[];
+selectedPolygonPointIndex=null;
+updateDraftPolygon();
+};
+
+window.deleteSelectedPolygonPoint=function(){
+if(!isAdmin)return;
+if(selectedPolygonPointIndex===null || selectedPolygonPointIndex<0 || selectedPolygonPointIndex>=polygonDraftPoints.length){
+alert("Seleziona prima un punto del perimetro");
+return;
+}
+polygonDraftPoints.splice(selectedPolygonPointIndex,1);
+selectedPolygonPointIndex=null;
+updateDraftPolygon();
+};
+
+function selectPolygonPoint(index){
+selectedPolygonPointIndex=index;
+updateDraftPolygon();
+}
+window.selectPolygonPoint=selectPolygonPoint;
+
+function makeDraftPointIcon(color,selected){
+return L.divIcon({
+className:"",
+html:`<div class="draft-point-marker ${selected?"selected":""}" style="background:${color}"></div>`,
+iconSize:selected?[34,34]:[26,26],
+iconAnchor:selected?[17,17]:[13,13]
+});
+}
+
+window.createPolygonArea=async function(){
+if(!isAdmin)return;
+const name=(document.getElementById("newAreaNameInput").value||"").trim();
+const color=getNewAreaColor();
+if(name.length<2){alert("Scrivi un nome area");return;}
+if(polygonDraftPoints.length<3){alert("Servono almeno 3 punti per creare un perimetro");return;}
+await addDoc(collection(db,"areas"),{
+name:name,
+type:"polygon",
+active:true,
+color:color,
+points:polygonDraftPoints,
+createdAt:Date.now(),
+createdBy:userId
+});
+document.getElementById("newAreaNameInput").value="";
+polygonDraftPoints=[];
+selectedPolygonPointIndex=null;
+updateDraftPolygon();
+alert("Perimetro creato");
+};
+
+function updateDraftPolygon(){
+const list=document.getElementById("polygonPointsList");
+if(list){
+if(polygonDraftPoints.length===0){
+list.innerHTML="Nessun punto inserito.";
+}else{
+list.innerHTML=polygonDraftPoints.map((p,i)=>`<div class="${selectedPolygonPointIndex===i?"selected":""}" onclick="selectPolygonPoint(${i})">${i+1}. ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} ${selectedPolygonPointIndex===i?" · selezionato":""}</div>`).join("");
+}
+}
+if(!map || typeof L==='undefined')return;
+polygonDraftMarkers.forEach(m=>map.removeLayer(m));
+polygonDraftMarkers=[];
+if(polygonDraftLayer){map.removeLayer(polygonDraftLayer);polygonDraftLayer=null;}
+polygonDraftPoints.forEach((p,i)=>{
+const draftColor=getNewAreaColor();
+const marker=L.marker([p.lat,p.lng],{
+draggable:true,
+icon:makeDraftPointIcon(draftColor,selectedPolygonPointIndex===i),
+zIndexOffset:selectedPolygonPointIndex===i?1000:500
+}).addTo(map).bindPopup('Punto '+(i+1)+' · trascina per spostare');
+let longPressTimer=null;
+marker.on('click',function(e){
+if(e && e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+selectPolygonPoint(i);
+});
+marker.on('dragstart',function(){
+shouldAutoFitMap=false;
+selectedPolygonPointIndex=i;
+if(longPressTimer) clearTimeout(longPressTimer);
+});
+marker.on('dragend',function(){
+const pos=marker.getLatLng();
+polygonDraftPoints[i]={lat:pos.lat,lng:pos.lng};
+selectedPolygonPointIndex=i;
+updateDraftPolygon();
+});
+marker.on('contextmenu',function(e){
+if(e && e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+selectedPolygonPointIndex=i;
+if(confirm('Eliminare il punto '+(i+1)+'?')){
+polygonDraftPoints.splice(i,1);
+selectedPolygonPointIndex=null;
+updateDraftPolygon();
+}
+});
+marker.on('mousedown touchstart',function(){
+if(longPressTimer) clearTimeout(longPressTimer);
+longPressTimer=setTimeout(()=>{
+selectedPolygonPointIndex=i;
+if(confirm('Eliminare il punto '+(i+1)+'?')){
+polygonDraftPoints.splice(i,1);
+selectedPolygonPointIndex=null;
+updateDraftPolygon();
+}else{
+updateDraftPolygon();
+}
+},1200);
+});
+marker.on('mouseup mouseout touchend dragstart',function(){
+if(longPressTimer) clearTimeout(longPressTimer);
+});
+polygonDraftMarkers.push(marker);
+});
+if(polygonDraftPoints.length>=2){
+const latlngs=polygonDraftPoints.map(p=>[p.lat,p.lng]);
+if(polygonDraftPoints.length>=3){
+const draftColor=getNewAreaColor();
+polygonDraftLayer=L.polygon(latlngs,{color:draftColor,fillColor:draftColor,fillOpacity:0.18,weight:2,dashArray:'6,6'}).addTo(map).bindPopup('Perimetro in creazione');
+}else{
+const draftColor=getNewAreaColor();
+polygonDraftLayer=L.polyline(latlngs,{color:draftColor,weight:2,dashArray:'6,6'}).addTo(map);
+}
+}
+}
+
+
+function getEditingArea(){
+if(!editingAreaId)return null;
+return customAreas.find(a=>a.id===editingAreaId)||null;
+}
+
+window.startEditArea=function(areaId){
+if(!isAdmin)return;
+const area=customAreas.find(a=>a.id===areaId);
+if(!area){alert("Area non trovata");return;}
+editingAreaId=area.id;
+selectedEditPointIndex=null;
+editAreaDraftPoints=Array.isArray(area.points)?area.points.map(p=>({lat:p.lat,lng:p.lng})):[];
+editRadiusCenterLat=typeof area.centerLat==="number"?area.centerLat:null;
+editRadiusCenterLng=typeof area.centerLng==="number"?area.centerLng:null;
+showPage("map");
+setTimeout(()=>{initMap();renderEditAreaPanel();updateEditPolygon();focusEditAreaOnMap();},150);
+};
+
+window.cancelEditArea=function(){
+editingAreaId=null;
+editAreaDraftPoints=[];
+selectedEditPointIndex=null;
+editRadiusCenterLat=null;
+editRadiusCenterLng=null;
+clearEditAreaLayers();
+renderEditAreaPanel();
+};
+
+function renderEditAreaPanel(){
+const box=document.getElementById("editAreaBox");
+if(!box)return;
+const area=getEditingArea();
+if(!area){
+box.innerHTML=`<div class="admin-sub">Nessuna area selezionata. Premi “Modifica” dalla lista aree.</div>`;
+return;
+}
+const safeName=escapeHtml(area.name||"Area");
+const color=area.color||"#22c55e";
+if(area.type==="radius"){
+const radius=area.radius||1;
+box.innerHTML=`
+<div class="admin-label">Modifica raggio · ${safeName}</div>
+<input class="admin-number" id="editAreaNameInput" type="text" value="${safeName}" placeholder="Nome area" />
+<div class="color-row"><label for="editAreaColorInput">🎨 Colore area</label><input class="color-picker" id="editAreaColorInput" type="color" value="${color}" /></div>
+<input class="admin-number" id="editAreaRadiusInput" type="number" min="1" step="1" value="${radius}" placeholder="Raggio in metri" style="margin-top:10px" />
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="setEditRadiusCenterGps()">📍 Centro GPS</button>
+<button class="admin-btn secondary" onclick="setEditRadiusCenterMap()">🎯 Centro mappa</button>
+</div>
+<div class="admin-status" id="editAreaStatus">Centro: ${(editRadiusCenterLat||area.centerLat||0).toFixed(6)}, ${(editRadiusCenterLng||area.centerLng||0).toFixed(6)}</div>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="saveEditedArea()">💾 Salva modifiche</button>
+<button class="admin-btn" onclick="cancelEditArea()">Annulla</button>
+</div>`;
+return;
+}
+box.innerHTML=`
+<div class="admin-label">Modifica perimetro · ${safeName}</div>
+<input class="admin-number" id="editAreaNameInput" type="text" value="${safeName}" placeholder="Nome area" />
+<div class="color-row"><label for="editAreaColorInput">🎨 Colore area</label><input class="color-picker" id="editAreaColorInput" type="color" value="${color}" onchange="updateEditPolygon()" /></div>
+<div class="draw-help">Tocca la mappa per aggiungere nuovi punti. Tocca un punto per selezionarlo, trascinalo per spostarlo o usa “Elimina selezionato”.</div>
+<div class="admin-grid">
+<button class="admin-btn secondary" onclick="addEditGpsPoint()">📍 Aggiungi punto GPS</button>
+<button class="admin-btn secondary" onclick="addEditMapCenterPoint()">🎯 Aggiungi centro mappa</button>
+</div>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn" onclick="undoEditPolygonPoint()">↩️ Togli ultimo</button>
+<button class="admin-btn" onclick="deleteSelectedEditPoint()">🎯 Elimina selezionato</button>
+</div>
+<div class="admin-grid" style="margin-top:10px">
+<button class="admin-btn secondary" onclick="saveEditedArea()">💾 Salva modifiche</button>
+<button class="admin-btn" onclick="cancelEditArea()">Annulla</button>
+</div>
+<div class="point-list" id="editAreaPointsList">Nessun punto.</div>`;
+updateEditPointsList();
+}
+
+function focusEditAreaOnMap(){
+if(!map || typeof L==='undefined')return;
+const area=getEditingArea();
+if(!area)return;
+shouldAutoFitMap=false;
+if(area.type==="radius" && typeof area.centerLat==="number" && typeof area.centerLng==="number"){
+map.setView([area.centerLat,area.centerLng],16);
+return;
+}
+if(area.type==="polygon" && editAreaDraftPoints.length>=2){
+const group=L.featureGroup(editAreaDraftPoints.map(p=>L.marker([p.lat,p.lng])));
+map.fitBounds(group.getBounds().pad(0.25));
+}
+}
+
+window.setEditRadiusCenterGps=function(){
+if(latestUserLat===null || latestUserLng===null){alert("Posizione GPS non disponibile");return;}
+editRadiusCenterLat=latestUserLat;
+editRadiusCenterLng=latestUserLng;
+renderEditAreaPanel();
+};
+
+window.setEditRadiusCenterMap=function(){
+if(!map){alert("Apri prima la mappa");return;}
+const c=map.getCenter();
+editRadiusCenterLat=c.lat;
+editRadiusCenterLng=c.lng;
+renderEditAreaPanel();
+};
+
+function addEditPolygonPoint(lat,lng,source){
+if(!isAdmin || !editingAreaId)return;
+editAreaDraftPoints.push({lat:lat,lng:lng});
+selectedEditPointIndex=editAreaDraftPoints.length-1;
+shouldAutoFitMap=false;
+updateEditPolygon();
+}
+
+window.addEditGpsPoint=function(){
+if(latestUserLat===null || latestUserLng===null){alert("Posizione GPS non disponibile");return;}
+addEditPolygonPoint(latestUserLat,latestUserLng,"gps");
+};
+
+window.addEditMapCenterPoint=function(){
+if(!map){alert("Apri prima la mappa");return;}
+const c=map.getCenter();
+addEditPolygonPoint(c.lat,c.lng,"map-center");
+};
+
+window.undoEditPolygonPoint=function(){
+if(!isAdmin)return;
+editAreaDraftPoints.pop();
+selectedEditPointIndex=null;
+updateEditPolygon();
+};
+
+window.deleteSelectedEditPoint=function(){
+if(!isAdmin)return;
+if(selectedEditPointIndex===null || selectedEditPointIndex<0 || selectedEditPointIndex>=editAreaDraftPoints.length){alert("Seleziona prima un punto");return;}
+editAreaDraftPoints.splice(selectedEditPointIndex,1);
+selectedEditPointIndex=null;
+updateEditPolygon();
+};
+
+function selectEditPoint(index){
+selectedEditPointIndex=index;
+updateEditPolygon();
+}
+window.selectEditPoint=selectEditPoint;
+
+function updateEditPointsList(){
+const list=document.getElementById("editAreaPointsList");
+if(!list)return;
+if(editAreaDraftPoints.length===0){list.innerHTML="Nessun punto.";return;}
+list.innerHTML=editAreaDraftPoints.map((p,i)=>`<div class="${selectedEditPointIndex===i?"selected":""}" onclick="selectEditPoint(${i})">${i+1}. ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} ${selectedEditPointIndex===i?" · selezionato":""}</div>`).join("");
+}
+
+function clearEditAreaLayers(){
+if(!map)return;
+editAreaDraftMarkers.forEach(m=>map.removeLayer(m));
+editAreaDraftMarkers=[];
+if(editAreaDraftLayer){map.removeLayer(editAreaDraftLayer);editAreaDraftLayer=null;}
+}
+
+function updateEditPolygon(){
+updateEditPointsList();
+if(!map || typeof L==='undefined')return;
+clearEditAreaLayers();
+const area=getEditingArea();
+if(!area || area.type!=="polygon")return;
+const color=(document.getElementById("editAreaColorInput")&&document.getElementById("editAreaColorInput").value)||area.color||"#22c55e";
+editAreaDraftPoints.forEach((p,i)=>{
+const marker=L.marker([p.lat,p.lng],{
+draggable:true,
+icon:makeDraftPointIcon(color,selectedEditPointIndex===i),
+zIndexOffset:selectedEditPointIndex===i?1200:700
+}).addTo(map).bindPopup('Punto '+(i+1)+' · trascina per spostare');
+let longPressTimer=null;
+marker.on('click',function(e){if(e&&e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);selectEditPoint(i);});
+marker.on('dragstart',function(){shouldAutoFitMap=false;selectedEditPointIndex=i;if(longPressTimer)clearTimeout(longPressTimer);});
+marker.on('dragend',function(){const pos=marker.getLatLng();editAreaDraftPoints[i]={lat:pos.lat,lng:pos.lng};selectedEditPointIndex=i;updateEditPolygon();});
+marker.on('contextmenu',function(e){if(e&&e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);selectedEditPointIndex=i;if(confirm('Eliminare il punto '+(i+1)+'?')){editAreaDraftPoints.splice(i,1);selectedEditPointIndex=null;updateEditPolygon();}});
+marker.on('mousedown touchstart',function(){if(longPressTimer)clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{selectedEditPointIndex=i;if(confirm('Eliminare il punto '+(i+1)+'?')){editAreaDraftPoints.splice(i,1);selectedEditPointIndex=null;}updateEditPolygon();},1300);});
+marker.on('mouseup mouseout touchend dragstart',function(){if(longPressTimer)clearTimeout(longPressTimer);});
+editAreaDraftMarkers.push(marker);
+});
+if(editAreaDraftPoints.length>=2){
+const latlngs=editAreaDraftPoints.map(p=>[p.lat,p.lng]);
+editAreaDraftLayer=(editAreaDraftPoints.length>=3?L.polygon(latlngs,{color:color,fillColor:color,fillOpacity:0.20,weight:3,dashArray:'4,4'}):L.polyline(latlngs,{color:color,weight:3,dashArray:'4,4'})).addTo(map).bindPopup('Modifica area');
+}
+}
+
+window.saveEditedArea=async function(){
+if(!isAdmin || !editingAreaId)return;
+const area=getEditingArea();
+if(!area){alert("Area non trovata");return;}
+const name=(document.getElementById("editAreaNameInput")?.value||"").trim();
+const color=(document.getElementById("editAreaColorInput")?.value||area.color||"#22c55e");
+if(name.length<2){alert("Scrivi un nome area valido");return;}
+const payload={name:name,color:color,updatedAt:Date.now(),updatedBy:userId};
+if(area.type==="radius"){
+const radius=Number(document.getElementById("editAreaRadiusInput")?.value||0);
+if(!radius || radius<1){alert("Inserisci un raggio valido");return;}
+payload.radius=radius;
+payload.centerLat=editRadiusCenterLat!==null?editRadiusCenterLat:area.centerLat;
+payload.centerLng=editRadiusCenterLng!==null?editRadiusCenterLng:area.centerLng;
+}else if(area.type==="polygon"){
+if(editAreaDraftPoints.length<3){alert("Servono almeno 3 punti");return;}
+payload.points=editAreaDraftPoints.map(p=>({lat:p.lat,lng:p.lng}));
+}
+await setDoc(doc(db,"areas",editingAreaId),payload,{merge:true});
+alert("Area aggiornata");
+};
+
+
+window.toggleAreaActive=async function(areaId,active){
+if(!isAdmin)return;
+await setDoc(doc(db,"areas",areaId),{
+active:active,
+updatedAt:Date.now(),
+updatedBy:userId
+},{merge:true});
+};
+
+window.deleteArea=async function(areaId){
+if(!isAdmin)return;
+if(!confirm("Eliminare questa area? I vecchi messaggi di quell'area resteranno nel database ma l'area non sarà più visibile."))return;
+await deleteDoc(doc(db,"areas",areaId));
+if(editingAreaId===areaId) cancelEditArea();
+};
+
+function refreshAreaAdminUI(){
+const radiusInput=document.getElementById("adminRadiusInput");
+const status=document.getElementById("areaAdminStatus");
+if(radiusInput) radiusInput.value=areaRadius;
+if(status) status.innerText=`Area principale: raggio ${areaRadius}m · centro ${areaCenterLat.toFixed(6)}, ${areaCenterLng.toFixed(6)} · chat attuale: ${currentAreaName}`;
+const rText=document.getElementById("radiusText"); if(rText) rText.innerText=areaRadius+" m";
+const cText=document.getElementById("centerText"); if(cText) cText.innerText=areaCenterLat.toFixed(5)+", "+areaCenterLng.toFixed(5);
+const modeText=document.getElementById("areaModeText"); if(modeText) modeText.innerText=currentAreaName;
+}
+
+function renderPinnedBanner(){
+const pinnedByArea=latestAppConfig.pinnedByArea || {};
+let text=(pinnedByArea[currentAreaId] || "").trim();
+// Compatibilità con i vecchi avvisi globali: li mostra solo nella main.
+if(!text && currentAreaId==="main") text=(latestAppConfig.pinnedText || "").trim();
+const previousPinned=lastPinnedTextByArea[currentAreaId];
+if(previousPinned!==undefined && text && previousPinned!==text && latestAppConfig.updatedBy!==userId){
+triggerGeoNotification("GeoChat", "Nuovo avviso admin in " + currentAreaName, "pinned-"+currentAreaId);
+}
+lastPinnedTextByArea[currentAreaId]=text;
+const banner=document.getElementById("pinnedBanner");
+if(text){
+banner.innerHTML=`<b>ADMIN</b> ${escapeHtml(text)}`;
+banner.style.display="block";
+}else{
+banner.innerHTML="";
+banner.style.display="none";
+}
+if(isAdmin){
+const input=document.getElementById("pinnedInput");
+if(input) input.value=text;
+}
+}
+
+window.savePinnedMessage=async function(){
+if(!isAdmin)return;
+const text=document.getElementById("pinnedInput").value.trim();
+const pinnedByArea={...(latestAppConfig.pinnedByArea || {})};
+pinnedByArea[currentAreaId]=text;
+const payload={
+pinnedByArea:pinnedByArea,
+updatedAt:Date.now(),
+updatedBy:userId
+};
+// Manteniamo il vecchio campo per compatibilità, ma solo per la main.
+if(currentAreaId==="main") payload.pinnedText=text;
+await setDoc(doc(db,"appConfig","main"),payload,{merge:true});
+};
+
+window.clearPinnedMessage=async function(){
+if(!isAdmin)return;
+const pinnedByArea={...(latestAppConfig.pinnedByArea || {})};
+pinnedByArea[currentAreaId]="";
+const payload={
+pinnedByArea:pinnedByArea,
+updatedAt:Date.now(),
+updatedBy:userId
+};
+if(currentAreaId==="main") payload.pinnedText="";
+await setDoc(doc(db,"appConfig","main"),payload,{merge:true});
+document.getElementById("pinnedInput").value="";
+renderPinnedBanner();
+};
+
+function renderAdminUsers(){
+if(!isHelper)return;
+const box=document.getElementById("adminUsersList");
+if(!box)return;
+if(latestOnlineUsers.length===0){
+box.innerHTML=`<div class="admin-sub">Nessun utente online in questa area.</div>`;
+return;
+}
+box.innerHTML="";
+latestOnlineUsers.forEach(u=>{
+const banned=activeBans[u.uid]===true;
+const safeName=escapeHtml(u.name||"Utente");
+const row=document.createElement("div");
+row.className="admin-user";
+row.innerHTML=`
+<div class="admin-user-main">
+<div class="admin-user-name">${safeName} ${u.uid===OWNER_UID?"👑":""}</div>
+<div class="admin-user-id">${u.uid}</div>
+</div>
+${u.uid===OWNER_UID?`<span class="badge">OWNER</span>`:(banned?`<button class="admin-mini-btn unban" onclick="unbanUser('${u.uid}')">Sblocca</button>`:`<button class="admin-mini-btn" onclick="banUser('${u.uid}')">Ban</button>`)}
+`;
+box.appendChild(row);
+});
+}
+
+function renderBannedUsers(){
+if(!isHelper)return;
+const box=document.getElementById("bannedUsersList");
+if(!box)return;
+const banned=allBannedUsers.filter(u=>u.active===true);
+if(banned.length===0){
+box.innerHTML=`<div class="admin-sub">Nessun utente bannato.</div>`;
+return;
+}
+box.innerHTML="";
+banned.forEach(u=>{
+const safeName=escapeHtml(u.name||"Utente");
+const row=document.createElement("div");
+row.className="admin-user";
+row.innerHTML=`
+<div class="admin-user-main">
+<div class="admin-user-name">${safeName}</div>
+<div class="admin-user-id">${u.uid}</div>
+</div>
+<button class="admin-mini-btn unban" onclick="unbanUser('${u.uid}')">Sblocca</button>
+`;
+box.appendChild(row);
+});
+}
+
+function renderMessages(){
+const container=document.getElementById("messages");
+if(!container)return;
+container.innerHTML="";
+const docs=latestMessageDocs.filter(docSnap=>{
+const data=docSnap.data();
+return (data.areaId||"main")===currentAreaId;
+}).sort((a,b)=>{
+const ta=a.data().time||0;
+const tb=b.data().time||0;
+return ta-tb;
+});
+
+docs.forEach(docSnap=>{
+const data=docSnap.data();
+const messageId=docSnap.id;
+const safeName=escapeHtml(data.name||"Utente");
+const safeText=escapeHtml(data.text||"");
+const avatar=data.avatar||"";
+const isMe=data.userId===userId;
+
+const div=document.createElement("div");
+div.className=isMe?"message-row me":"message-row other";
+
+div.innerHTML=`
+<div class="msg-avatar">
+${avatar?`<img src="${avatar}">`:safeName[0].toUpperCase()}
+</div>
+<div class="message-bubble">
+<div class="name">${isMe?"TU":safeName}</div>
+<div class="text">${safeText}</div>
+${isHelper?`<button class="delete-msg-btn" onclick="deleteMessage('${messageId}')">Elimina</button>`:""}
+</div>
+`;
+container.appendChild(div);
+});
+container.scrollTop=container.scrollHeight;
+}
+
+function renderAreasList(){
+if(!isHelper)return;
+const box=document.getElementById("areasList");
+if(!box)return;
+if(customAreas.length===0){
+box.innerHTML=`<div class="admin-sub">Nessuna area personalizzata.</div>`;
+refreshAdminAreaSelectUI();
+return;
+}
+box.innerHTML="";
+customAreas.forEach(area=>{
+const safeName=escapeHtml(area.name||"Area");
+const active=area.active===true;
+let meta="";
+if(area.type==="radius"){
+meta=`Raggio ${area.radius||0}m`;
+}else if(area.type==="polygon"){
+meta=`Perimetro · ${(area.points||[]).length} punti`;
+}else{
+meta="Tipo sconosciuto";
+}
+const row=document.createElement("div");
+row.className="admin-user";
+row.innerHTML=`
+<div class="admin-user-main">
+<div class="admin-user-name">${safeName} ${active?"✅":"⛔"}</div>
+<div class="admin-user-id">${meta} · ${area.id}</div>
+</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+<button class="admin-mini-btn unban" onclick="adminSelectArea('${area.id}')">Entra</button>
+<button class="admin-mini-btn unban" onclick="startEditArea('${area.id}')">Modifica</button>
+<button class="admin-mini-btn ${active?"":"unban"}" onclick="toggleAreaActive('${area.id}',${!active})">${active?"Disattiva":"Attiva"}</button>
+<button class="admin-mini-btn" onclick="deleteArea('${area.id}')">Elimina</button>
+</div>
+`;
+box.appendChild(row);
+});
+refreshAdminAreaSelectUI();
+}
+function startListeners(){
+if(unsubscribeMessages) unsubscribeMessages();
+if(unsubscribePresence) unsubscribePresence();
+if(unsubscribePinned) unsubscribePinned();
+if(unsubscribeOwnBan) unsubscribeOwnBan();
+if(unsubscribeBans) unsubscribeBans();
+
+unsubscribeRoles=onSnapshot(collection(db,"roles"),(snap)=>{
+roleMap={};
+snap.forEach(d=>{roleMap[d.id]=d.data();});
+if(userId!==OWNER_UID && roleMap[userId]) applyRole(roleMap[userId].role);
+if(userId!==OWNER_UID && !roleMap[userId]) applyRole("user");
+renderRolesList();
+renderAdminUsers();
+renderAreasList();
+});
+
+unsubscribePinned=onSnapshot(doc(db,"appConfig","main"),(snap)=>{
+const data=snap.exists()?snap.data():{};
+latestAppConfig=data;
+if(typeof data.areaCenterLat==="number") areaCenterLat=data.areaCenterLat;
+if(typeof data.areaCenterLng==="number") areaCenterLng=data.areaCenterLng;
+if(typeof data.areaRadius==="number") areaRadius=data.areaRadius;
+refreshAreaAdminUI();
+updateMap();
+if(latestUserLat!==null && latestUserLng!==null){
+updateCurrentAreaFromPosition();
+renderAccessState();
+updatePresence();
+}else if(isHelper && adminManualAreaId){
+updateCurrentAreaFromPosition();
+renderAccessState();
+updatePresence();
+}
+renderPinnedBanner();
+});
+
+unsubscribeOwnBan=onSnapshot(doc(db,"bans",userId),(snap)=>{
+isBanned=snap.exists() && snap.data().active===true;
+renderAccessState();
+updatePresence();
+});
+
+if(isHelper){
+unsubscribeBans=onSnapshot(collection(db,"bans"),(snap)=>{
+activeBans={};
+allBannedUsers=[];
+snap.forEach(d=>{
+const data=d.data();
+activeBans[d.id]=data.active===true;
+allBannedUsers.push({uid:d.id,name:data.name||"Utente",active:data.active===true});
+});
+renderAdminUsers();
+renderBannedUsers();
+});
+}
+
+unsubscribeAreas=onSnapshot(collection(db,"areas"),(snap)=>{
+customAreas=[];
+snap.forEach(d=>{
+const data=d.data();
+customAreas.push({id:d.id,...data});
+});
+renderAreasList();
+if(editingAreaId){
+const updatedEditingArea=getEditingArea();
+if(updatedEditingArea){
+if(updatedEditingArea.type==="polygon" && editAreaDraftPoints.length===0){editAreaDraftPoints=Array.isArray(updatedEditingArea.points)?updatedEditingArea.points.map(p=>({lat:p.lat,lng:p.lng})):[];}
+renderEditAreaPanel();
+}else{cancelEditArea();}
+}
+refreshAdminAreaSelectUI();
+updateCurrentAreaFromPosition();
+renderAccessState();
+updateMap();
+});
+
+const messagesQuery=query(collection(db,"messages"),orderBy("time"));
+
+unsubscribeMessages=onSnapshot(messagesQuery,(snapshot)=>{
+latestMessageDocs=snapshot.docs.slice();
+renderMessages();
+
+if(firstSnapshot){
+firstSnapshot=false;
+}else{
+let hasNewOther=false;
+snapshot.docChanges().forEach(change=>{
+const data=change.doc.data();
+const msgAreaId=data.areaId||"main";
+if(change.type==="added" && data.userId!==userId && msgAreaId===currentAreaId){
+hasNewOther=true;
+}
+});
+if(hasNewOther) triggerGeoNotification("GeoChat", "Nuovo messaggio in " + currentAreaName, "msg-"+currentAreaId);
+}
+});
+
+const presenceQuery=query(collection(db,"presence"),where("inside","==",true));
+
+unsubscribePresence=onSnapshot(presenceQuery,(snapshot)=>{
+const now=Date.now();
+let count=0;
+
+latestOnlineUsers=[];
+snapshot.forEach(docSnap=>{
+const data=docSnap.data();
+const presenceAreaId=data.areaId || "main";
+if(data.lastSeen && now-data.lastSeen<45000 && presenceAreaId===currentAreaId){
+count++;
+latestOnlineUsers.push({uid:docSnap.id,name:data.name||"Utente",areaId:presenceAreaId,areaName:data.areaName||currentAreaName,lastSeen:data.lastSeen});
+}
+});
+
+document.getElementById("onlineBadge").innerText="👥 "+count;
+renderAdminUsers();
+renderBannedUsers();
+});
+}
+
+
+window.showPage=function(page){
+document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
+const target=document.getElementById('page-'+page);
+const nav=document.getElementById('nav-'+page);
+if(target) target.classList.add('active');
+if(nav) nav.classList.add('active');
+if(page==='map'){
+setTimeout(()=>{initMap();updateMap();},120);
+}
+};
+
+function initMap(){
+if(map || typeof L==='undefined') return;
+map=L.map('map',{zoomControl:true});
+normalTileLayer=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+satelliteTileLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'});
+map.on('dragstart zoomstart movestart',function(){shouldAutoFitMap=false;lastMapInteractionAt=Date.now();});
+map.on('click',function(e){
+if(Date.now()-lastMapInteractionAt<250)return;
+if(e.originalEvent && e.originalEvent.defaultPrevented)return;
+if(isAdmin && editingAreaId && getEditingArea() && getEditingArea().type==="polygon" && editPointMode){
+addEditPolygonPoint(e.latlng.lat,e.latlng.lng,"map");
+return;
+}
+if(isAdmin && createAreaMode==="polygon" && mapPointMode){
+addPolygonPoint(e.latlng.lat,e.latlng.lng,"map");
+}
+});
+map.setView([areaCenterLat,areaCenterLng],15);
+updateMap();
+}
+
+function updateMap(){
+refreshAreaAdminUI();
+if(!map || typeof L==='undefined') return;
+const center=[areaCenterLat,areaCenterLng];
+if(!areaCircle){
+areaCircle=L.circle(center,{radius:Math.max(areaRadius,1),color:'#FF8C42',fillColor:'#FF8C42',fillOpacity:areaRadius>0?0.18:0.04,weight:2}).addTo(map).bindPopup('Area principale');
+}else{
+areaCircle.setLatLng(center);
+areaCircle.setRadius(Math.max(areaRadius,1));
+areaCircle.setStyle({fillOpacity:areaRadius>0?0.18:0.04});
+areaCircle.bindPopup('Area principale'+(areaRadius>0?'':' · chiusa'));
+}
+
+Object.keys(customAreaCircles).forEach(id=>{
+if(!customAreas.find(a=>a.id===id)){
+map.removeLayer(customAreaCircles[id]);
+delete customAreaCircles[id];
+}
+});
+customAreas.forEach(area=>{
+const active=area.active===true;
+const color=active?(area.color||'#22c55e'):'#777';
+if(area.type==="radius"){
+if(typeof area.centerLat!=="number" || typeof area.centerLng!=="number" || typeof area.radius!=="number")return;
+const areaCenter=[area.centerLat,area.centerLng];
+const style={radius:area.radius,color:color,fillColor:color,fillOpacity:active?0.14:0.05,weight:2};
+if(!customAreaCircles[area.id]){
+customAreaCircles[area.id]=L.circle(areaCenter,style).addTo(map);
+}else{
+if(customAreaCircles[area.id].setRadius){
+customAreaCircles[area.id].setLatLng(areaCenter);
+customAreaCircles[area.id].setRadius(area.radius);
+customAreaCircles[area.id].setStyle(style);
+}else{
+map.removeLayer(customAreaCircles[area.id]);
+customAreaCircles[area.id]=L.circle(areaCenter,style).addTo(map);
+}
+}
+customAreaCircles[area.id].bindPopup((area.name||'Area')+' · raggio'+(active?' · attiva':' · disattivata'));
+return;
+}
+if(area.type==="polygon" && Array.isArray(area.points) && area.points.length>=3){
+const latlngs=area.points.map(p=>[p.lat,p.lng]);
+const style={color:color,fillColor:color,fillOpacity:active?0.16:0.05,weight:2};
+if(!customAreaCircles[area.id]){
+customAreaCircles[area.id]=L.polygon(latlngs,style).addTo(map);
+}else{
+if(customAreaCircles[area.id].setLatLngs){
+customAreaCircles[area.id].setLatLngs(latlngs);
+customAreaCircles[area.id].setStyle(style);
+}else{
+map.removeLayer(customAreaCircles[area.id]);
+customAreaCircles[area.id]=L.polygon(latlngs,style).addTo(map);
+}
+}
+customAreaCircles[area.id].bindPopup((area.name||'Area')+' · perimetro'+(active?' · attiva':' · disattivata'));
+}
+});
+updateDraftPolygon();
+updateEditPolygon();
+
+if(latestUserLat!==null && latestUserLng!==null){
+const pos=[latestUserLat,latestUserLng];
+if(!userMarker){
+userMarker=L.marker(pos).addTo(map).bindPopup('La tua posizione');
+}else{
+userMarker.setLatLng(pos);
+}
+if(shouldAutoFitMap){
+const layers=[areaCircle,userMarker,...Object.values(customAreaCircles),...polygonDraftMarkers,...editAreaDraftMarkers];
+if(polygonDraftLayer) layers.push(polygonDraftLayer);
+if(editAreaDraftLayer) layers.push(editAreaDraftLayer);
+const group=L.featureGroup(layers);
+map.fitBounds(group.getBounds().pad(0.25));
+}
+}else if(shouldAutoFitMap){
+map.setView(center,14);
+}
+}
+
+window.centerMapOnUser=function(){
+if(!map){initMap();}
+if(latestUserLat===null || latestUserLng===null){alert('Posizione non ancora disponibile');return;}
+shouldAutoFitMap=false;
+map.setView([latestUserLat,latestUserLng],17);
+};
+
+window.toggleMapLayer=function(){
+if(!map){initMap();}
+const btn=document.getElementById('mapLayerBtn');
+if(currentMapLayer==='normal'){
+if(normalTileLayer) map.removeLayer(normalTileLayer);
+if(satelliteTileLayer) satelliteTileLayer.addTo(map);
+currentMapLayer='satellite';
+if(btn) btn.innerText='🗺 Normale';
+}else{
+if(satelliteTileLayer) map.removeLayer(satelliteTileLayer);
+if(normalTileLayer) normalTileLayer.addTo(map);
+currentMapLayer='normal';
+if(btn) btn.innerText='🛰 Satellite';
+}
+};
+
+function escapeHtml(text){
+const div=document.createElement("div");
+div.innerText=text;
+return div.innerHTML;
+}
+
+refreshSettingsUI();
+refreshAreaAdminUI();
+refreshAdminAreaSelectUI();
+</script>
+
+<script>
+function toggleTheme(){
+document.body.classList.toggle("light");
+const light=document.body.classList.contains("light");
+localStorage.setItem("theme",light?"light":"dark");
+document.getElementById("themeBtn").innerText=light?"🌙":"☀️";
+}
+if(localStorage.getItem("theme")==="light"){
+document.body.classList.add("light");
+document.getElementById("themeBtn").innerText="🌙";
+}
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js")
+      .then(() => console.log("GeoChat service worker registrato"))
+      .catch(err => console.log("Errore service worker", err));
+  });
+}
+</script>
+</body>
+</html>
